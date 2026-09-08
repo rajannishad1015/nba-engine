@@ -9,18 +9,25 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
-    # Database
-    DATABASE_URL: str = "postgresql://nba_user:nba_password@localhost:5432/nba_engine"
+    # Database (Supabase PostgreSQL / Local Postgres / SQLite fallback)
+    DATABASE_URL: str = "postgresql://postgres:nba_password_2026@db.supabase.co:5432/postgres"
+
+    # Supabase Auth & Storage API
+    SUPABASE_URL: str = "https://your-supabase-project.supabase.co"
+    SUPABASE_KEY: str = "your-supabase-anon-key"
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # CORS
     BACKEND_CORS_ORIGINS: List[str] = [
+        "http://localhost:3030",
         "http://localhost:3000",
         "http://localhost:3001",
+        "http://localhost:3002",
         "http://localhost:8000",
-        "http://localhost:8081",  # React Native / Expo
+        "http://localhost:8081",
         "*"
     ]
 

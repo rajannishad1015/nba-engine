@@ -55,3 +55,23 @@ Thumbs.db
 
 # Docker logs
 *.log
+
+# Benchmarks & test artifacts
+.benchmarks/
+.pytest_cache/
+
+# ML model artifacts (large binaries)
+ml/models/*.pkl
+ml/models/*.joblib
+ml/models/*.h5
+ml/data/*.csv
+ml/data/*.json
+
+# Vite build output
+user-app/dist/
+admin-app/dist/
+*.timestamp-*.mjs
+
+# antigravity tooling & scratch
+antigravity-prompt.md
+scratch/

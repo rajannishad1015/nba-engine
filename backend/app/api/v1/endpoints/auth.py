@@ -103,6 +103,116 @@ def verify_otp(payload: OTPVerify, db: Session = Depends(get_db)) -> TokenRespon
     )
 
 
+@router.post("/supabase/sync", response_model=TokenResponse)
+def supabase_auth_sync(payload: Dict[str, Any], db: Session = Depends(get_db)) -> TokenResponse:
+    """
+    Syncs a user authenticated via Supabase Auth with the local database.
+    Accepts: { email, phone, name, supabase_id, access_token }
+    Returns: TokenResponse with JWT token and local user object.
+    """
+    email = payload.get("email")
+    phone = payload.get("phone")
+    name = payload.get("name")
+    if not name:
+        if email:
+            name = email.split("@")[0].capitalize()
+        elif phone:
+            name = f"Customer {phone[-4:]}"
+        else:
+            name = "Customer"
+    supabase_id = payload.get("supabase_id")
+    
+    user = None
+    if email:
+        user = db.query(User).filter(User.email == email).first()
+    if not user and phone and phone != "9876543210":
+        user = db.query(User).filter(User.phone == phone).first()
+        
+    if not user:
+        import random
+        assigned_phone = phone or f"+91{random.randint(6000000000, 9999999999)}"
+        while db.query(User).filter(User.phone == assigned_phone).first():
+            assigned_phone = f"+91{random.randint(6000000000, 9999999999)}"
+
+        user = User(
+            phone=assigned_phone,
+            email=email or f"user_{assigned_phone[-4:]}@example.com",
+            name=name,
+            kyc_status="VERIFIED",
+            credit_score=720,
+            salary_band="₹50,000 - ₹1,00,000"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif user:
+        changed = False
+        if name and user.name != name and name != "Customer":
+            user.name = name
+            changed = True
+        if email and user.email != email:
+            user.email = email
+            changed = True
+        if changed:
+            db.commit()
+        
+    access_token = create_access_token(
+        subject=user.id,
+        roles_data={"type": "customer", "phone": user.phone, "supabase_id": supabase_id}
+    )
+    
+    return TokenResponse(
+        access_token=access_token,
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user={
+            "id": user.id,
+            "name": user.name,
+            "phone": user.phone,
+            "email": user.email,
+            "kyc_status": user.kyc_status,
+            "credit_score": user.credit_score
+        }
+    )
+
+
+@router.post("/admin/supabase-sync", response_model=TokenResponse)
+def admin_supabase_auth_sync(payload: Dict[str, Any], db: Session = Depends(get_db)) -> TokenResponse:
+    email = payload.get("email") or "admin@nba.com"
+    name = payload.get("name") or "Admin User"
+    
+    admin = db.query(AdminUser).filter(AdminUser.email == email).first()
+    if not admin:
+        admin = AdminUser(
+            email=email,
+            name=name,
+            password_hash=get_password_hash("admin123"),
+            status="ACTIVE"
+        )
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+        
+    access_token = create_access_token(
+        subject=admin.id,
+        roles_data={
+            "type": "admin",
+            "email": admin.email,
+            "name": admin.name,
+            "role_name": "SUPER_ADMIN"
+        }
+    )
+    return TokenResponse(
+        access_token=access_token,
+        expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        user={
+            "id": admin.id,
+            "name": admin.name,
+            "email": admin.email,
+            "role": "SUPER_ADMIN"
+        }
+    )
+
+
 @router.post("/mpin/set", status_code=status.HTTP_200_OK)
 def set_mpin(
     payload: SetMPINRequest,
